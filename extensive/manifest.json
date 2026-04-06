@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "URL Risk Detector",
+  "version": "0.1.1",
+  "description": "Detect URL risk via local API and show full details",
+  "permissions": ["tabs", "webNavigation", "activeTab", "storage"],
+  "host_permissions": ["http://127.0.0.1:8000/*"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "URL Risk",
+    "default_popup": "popup.html"
+  }
+}

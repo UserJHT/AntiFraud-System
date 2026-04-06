@@ -1,0 +1,25 @@
+{
+  "name": "Risk Detector",
+  "short_name": "RiskDetect",
+  "description": "Mobile-first risk detector for URL, SMS, and audio submissions.",
+  "start_url": "/demo/",
+  "scope": "/demo/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f6fb",
+  "theme_color": "#1565c0",
+  "icons": [
+    {
+      "src": "/demo/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/demo/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

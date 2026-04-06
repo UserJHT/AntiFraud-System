@@ -1,0 +1,17 @@
+numpy
+scikit-learn
+xgboost
+lightgbm
+matplotlib
+fastapi
+uvicorn
+pandas
+shap
+torch
+torchaudio
+librosa
+soundfile
+scipy
+onnx
+onnxruntime
+transformers

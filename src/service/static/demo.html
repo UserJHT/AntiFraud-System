@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="/demo/manifest.webmanifest">
+    <link rel="icon" href="/demo/icon.svg" type="image/svg+xml">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>Risk Detector PWA</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --danger: #ef4444;
+            --warn: #f59e0b;
+            --safe: #10b981;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.05), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text-main);
+            -webkit-tap-highlight-color: transparent;
+            line-height: 1.5;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* 极光/环境光渐变背景，填充大面积空白 */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -20%; left: -20%; width: 140%; height: 140%;
+            background: 
+                radial-gradient(circle at 15% 15%, rgba(37, 99, 235, 0.06), transparent 30%),
+                radial-gradient(circle at 85% 85%, rgba(139, 92, 246, 0.05), transparent 30%);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .app {
+            max-width: 640px;
+            margin: 0 auto;
+            min-height: 100vh;
+            padding: 24px 16px calc(110px + env(safe-area-inset-bottom));
+        }
+
+        .banner {
+            display: none;
+            border-radius: var(--radius-md);
+            padding: 12px 16px;
+            margin-bottom: 20px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            box-shadow: var(--shadow-sm);
+        }
+        .banner.show { display: flex; align-items: center; gap: 8px; }
+        .banner.warn { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+        .banner.info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+
+        .card {
+            background: var(--surface);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            position: relative;
+        }
+
+        /* 顶部 Header 区重新排版 */
+        .header-content {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+        
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 12px;
+            color: var(--primary);
+            filter: drop-shadow(0 4px 6px rgba(37, 99, 235, 0.2));
+        }
+
+        h1 {
+            margin: 0 0 6px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            margin: 0 0 16px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        /* 增加信任徽章填充视觉 */
+        .trust-badges {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .t-badge {
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 99px;
+            border: 1px solid var(--border);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .tabs {
+            display: flex;
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: var(--radius-md);
+            margin-bottom: 24px;
+        }
+        .tab {
+            flex: 1;
+            min-height: 40px;
+            border: none;
+            background: transparent;
+            border-radius: var(--radius-sm);
+            font-weight: 600;
+            font-size: 0.875rem;
+            cursor: pointer;
+            color: var(--text-muted);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .tab.active {
+            background: var(--surface);
+            color: var(--text-main);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .panel { display: none; animation: fadeIn 0.3s ease; }
+        .panel.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.875rem;
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        textarea, input[type="text"], input[type="file"] {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            background: #f8fafc;
+            color: var(--text-main);
+            transition: all 0.2s ease;
+            margin-bottom: 16px;
+        }
+        textarea:focus, input[type="text"]:focus {
+            outline: none;
+            background: var(--surface);
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+        textarea { min-height: 120px; resize: vertical; }
+        
+        input[type="file"]::file-selector-button {
+            border: none;
+            background: var(--primary);
+            color: white;
+            padding: 8px 16px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-weight: 500;
+            margin-right: 12px;
+            transition: background 0.2s;
+        }
+        input[type="file"]::file-selector-button:hover { background: var(--primary-hover); }
+
+        .row { display: flex; gap: 12px; margin-bottom: 16px; }
+
+        .btn {
+            min-height: 48px;
+            border: none;
+            border-radius: var(--radius-md);
+            padding: 0 20px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn:active:not(:disabled) { transform: scale(0.97); }
+        .btn.primary { background: var(--primary); color: #fff; box-shadow: var(--shadow-sm); }
+        .btn.primary:hover:not(:disabled) { background: var(--primary-hover); box-shadow: var(--shadow-md); }
+        .btn.secondary { background: #e2e8f0; color: var(--text-main); }
+        .btn.secondary:hover:not(:disabled) { background: #cbd5e1; }
+        .btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text-muted); }
+        .btn.ghost:hover:not(:disabled) { background: #f1f5f9; color: var(--text-main); }
+        .btn:disabled { cursor: not-allowed; opacity: 0.5; }
+
+        .hint { font-size: 0.8rem; color: var(--text-muted); margin: -8px 0 16px; }
+
+        .result {
+            margin-top: 24px;
+            display: none;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 20px;
+            animation: fadeIn 0.4s ease;
+        }
+        .result.show { display: block; }
+        
+        .result-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .risk-badge {
+            display: inline-flex;
+            align-items: center;
+            color: #fff;
+            border-radius: 99px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            padding: 6px 14px;
+            text-transform: uppercase;
+        }
+        .bg-high { background: var(--danger); box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4); }
+        .bg-medium { background: var(--warn); box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4); }
+        .bg-low { background: var(--safe); box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4); }
+        
+        .prob { color: var(--text-muted); font-size: 0.95rem; }
+        .prob strong { color: var(--text-main); font-size: 1.1rem; }
+
+        .evidence-list { list-style: none; padding: 0; margin: 0; }
+        .evidence-item {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 12px;
+            transition: transform 0.2s;
+        }
+        
+        .evidence-type {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            border-radius: 6px;
+            padding: 4px 8px;
+            margin-right: 8px;
+            letter-spacing: 0.5px;
+        }
+        .evidence-msg { font-size: 0.95rem; font-weight: 500; color: var(--text-main); }
+        .evidence-snip {
+            display: block;
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-top: 8px;
+            background: #f1f5f9;
+            padding: 8px;
+            border-radius: var(--radius-sm);
+            word-break: break-all;
+        }
+
+        .result-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px dashed var(--border);
+        }
+        
+        .save-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .save-toggle input[type="checkbox"] {
+            appearance: none;
+            width: 40px; height: 24px;
+            background: #cbd5e1;
+            border-radius: 12px;
+            position: relative;
+            outline: none;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .save-toggle input[type="checkbox"]::after {
+            content: ''; position: absolute;
+            top: 2px; left: 2px;
+            width: 20px; height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: 0.3s;
+            box-shadow: var(--shadow-sm);
+        }
+        .save-toggle input[type="checkbox"]:checked { background: var(--primary); }
+        .save-toggle input[type="checkbox"]:checked::after { transform: translateX(16px); }
+
+        .history-panel {
+            margin-top: 24px;
+            display: none;
+            border-top: 1px solid var(--border);
+            padding-top: 20px;
+            animation: fadeIn 0.4s ease;
+        }
+        .history-panel.show { display: block; }
+        .history-item {
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 12px;
+            background: var(--surface);
+            transition: box-shadow 0.2s;
+        }
+        .history-meta {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .history-input {
+            font-size: 0.95rem;
+            color: var(--text-main);
+            margin: 12px 0 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+            background: var(--bg);
+            padding: 12px;
+            border-radius: var(--radius-sm);
+        }
+
+        /* 页脚填充 */
+        .app-footer {
+            text-align: center;
+            margin-top: 32px;
+            padding-bottom: 16px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+        .app-footer span { font-weight: 600; color: #94a3b8; }
+
+        .sticky-actions {
+            position: fixed;
+            left: 0; right: 0; bottom: 0;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-top: 1px solid rgba(0,0,0,0.05);
+            padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            z-index: 100;
+            box-shadow: 0 -4px 6px -1px rgb(0 0 0 / 0.02);
+        }
+        .sticky-actions .btn { flex: 1; max-width: 200px; }
+    </style>
+</head>
+<body>
+    <main class="app">
+        <div id="offlineBanner" class="banner warn">⚠️ <span>You are offline. Cached app shell is available, but detection requests need network.</span></div>
+        <div id="installBanner" class="banner info">💡 <span>Install this app for faster launch and one-tap access.</span></div>
+
+        <section class="card">
+            <div class="header-content">
+                <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <path d="m9 12 2 2 4-4"></path>
+                </svg>
+                <h1>Risk Detector</h1>
+                <p class="subtitle">Multi-Modal Inference System</p>
+                <div class="trust-badges">
+                    <span class="t-badge">🛡️ Anti-Fraud</span>
+                    <span class="t-badge">🧠 Multi-Modal NN</span>
+                    <span class="t-badge">⚡ Local Detection</span>
+                </div>
+            </div>
+
+            <div class="tabs">
+                <button class="tab active" data-mode="url" type="button">URL Check</button>
+                <button class="tab" data-mode="sms" type="button">SMS Text</button>
+                <button class="tab" data-mode="audio" type="button">Audio Scan</button>
+            </div>
+
+            <div id="urlPanel" class="panel active">
+                <label for="urlInput">Target URL</label>
+                <input id="urlInput" type="text" placeholder="https://example.com/login">
+            </div>
+
+            <div id="smsPanel" class="panel">
+                <label for="smsInput">Suspicious Message</label>
+                <textarea id="smsInput" placeholder="Paste the message content here..."></textarea>
+            </div>
+
+            <div id="audioPanel" class="panel">
+                <label for="audioFile">Audio Source</label>
+                <input id="audioFile" type="file" accept="audio/*">
+                <p id="audioHint" class="hint">Upload a file or use browser recording below.</p>
+                <div class="row">
+                    <button id="recordBtn" type="button" class="btn secondary" style="flex:1;">🎙️ Record</button>
+                    <button id="stopRecordBtn" type="button" class="btn ghost" style="flex:1;" disabled>⏹️ Stop</button>
+                </div>
+            </div>
+
+            <div id="resultBox" class="result">
+                <div class="result-header">
+                    <span id="riskBadge" class="risk-badge bg-low">LOW</span>
+                    <span class="prob">Probability: <strong id="probValue">0.0%</strong></span>
+                </div>
+                <ul id="evidenceList" class="evidence-list"></ul>
+                
+                <div class="result-actions">
+                    <label class="save-toggle">
+                        <input id="autoSaveToggle" type="checkbox" checked>
+                        Auto-save result
+                    </label>
+                    <button id="saveNowBtn" class="btn ghost" type="button" style="min-height: 36px; padding: 0 16px; font-size: 0.85rem;">Save Manually</button>
+                </div>
+            </div>
+
+            <div id="historyPanel" class="history-panel">
+                <h3 style="margin: 0 0 16px; font-size: 1.1rem; color: var(--text-main);">Recent Activity</h3>
+                <div id="historyList"></div>
+            </div>
+        </section>
+
+        <div class="app-footer">
+            Powered by Multi-Modal Anti-Fraud Models<br>
+            <span>© 2026 Detection Engine</span>
+        </div>
+    </main>
+
+    <div class="sticky-actions">
+        <button id="detectBtn" class="btn primary" type="button">Analyze Risk</button>
+        <button id="installBtn" class="btn secondary" type="button" style="display:none;">Install App</button>
+        <button id="shareBtn" class="btn ghost" type="button">Share</button>
+        <button id="historyBtn" class="btn ghost" type="button">History</button>
+    </div>
+
+    <script>
+        let currentMode = "url";
+        let deferredPrompt = null;
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let recordedBlob = null;
+        let lastResult = null;
+        let lastInputText = "";
+
+        const tabs = Array.from(document.querySelectorAll(".tab"));
+        const detectBtn = document.getElementById("detectBtn");
+        const installBtn = document.getElementById("installBtn");
+        const shareBtn = document.getElementById("shareBtn");
+        const historyBtn = document.getElementById("historyBtn");
+        const offlineBanner = document.getElementById("offlineBanner");
+        const installBanner = document.getElementById("installBanner");
+        const recordBtn = document.getElementById("recordBtn");
+        const stopRecordBtn = document.getElementById("stopRecordBtn");
+        const audioHint = document.getElementById("audioHint");
+        const saveNowBtn = document.getElementById("saveNowBtn");
+        const autoSaveToggle = document.getElementById("autoSaveToggle");
+
+        function setOfflineState() {
+            offlineBanner.classList.toggle("show", !navigator.onLine);
+        }
+
+        function switchTab(mode) {
+            currentMode = mode;
+            tabs.forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
+            ["url", "sms", "audio"].forEach((name) => {
+                const panel = document.getElementById(name + "Panel");
+                panel.classList.toggle("active", name === mode);
+            });
+            document.getElementById("resultBox").classList.remove("show");
+            document.getElementById("historyPanel").classList.remove("show");
+        }
+
+        function detectRecordingSupport() {
+            if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                recordBtn.disabled = true;
+                stopRecordBtn.disabled = true;
+                audioHint.textContent = "Browser recording not supported. Please upload an audio file.";
+            }
+        }
+
+        async function detect() {
+            const btnText = detectBtn.textContent;
+            detectBtn.disabled = true;
+            detectBtn.textContent = "Analyzing...";
+            try {
+                let data;
+                if (currentMode === "url") {
+                    const url = document.getElementById("urlInput").value.trim();
+                    if (!url) throw new Error("Please enter a URL.");
+                    lastInputText = url;
+                    data = await postJson("/detect/url", { url: url });
+                } else if (currentMode === "sms") {
+                    const text = document.getElementById("smsInput").value.trim();
+                    if (!text) throw new Error("Please enter SMS text.");
+                    lastInputText = text;
+                    data = await postJson("/detect/sms", { text: text });
+                } else {
+                    const fileInput = document.getElementById("audioFile");
+                    const fromBlob = recordedBlob && !fileInput.files[0];
+                    lastInputText = fromBlob ? "Recorded Audio" : (fileInput.files[0] ? fileInput.files[0].name : "Audio File");
+                    data = await detectAudio();
+                }
+                lastResult = data;
+                renderResult(data);
+                if (autoSaveToggle.checked) {
+                    await saveCurrentResult();
+                }
+            } catch (err) {
+                alert("Detection failed: " + err.message);
+            } finally {
+                detectBtn.disabled = false;
+                detectBtn.textContent = btnText;
+            }
+        }
+
+        async function postJson(endpoint, body) {
+            const res = await fetch(endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+            });
+            if (!res.ok) throw new Error("Request failed with status " + res.status);
+            return await res.json();
+        }
+
+        async function detectAudio() {
+            const fileInput = document.getElementById("audioFile");
+            const blob = recordedBlob || (fileInput.files && fileInput.files[0]);
+            if (!blob) throw new Error("Please upload or record audio first.");
+
+            const formData = new FormData();
+            formData.append("file", blob, blob.name || "recorded.webm");
+            const res = await fetch("/detect/audio", {
+                method: "POST",
+                body: formData,
+            });
+            if (!res.ok) throw new Error("Audio request failed with status " + res.status);
+            const data = await res.json();
+            if (data.error) throw new Error(data.error);
+            return data;
+        }
+
+        function renderResult(data) {
+            const box = document.getElementById("resultBox");
+            const badge = document.getElementById("riskBadge");
+            const prob = document.getElementById("probValue");
+            const list = document.getElementById("evidenceList");
+            const level = (data.risk_level || "Low").toLowerCase();
+
+            badge.textContent = level.toUpperCase();
+            badge.className = "risk-badge bg-" + (["high", "medium", "low"].includes(level) ? level : "low");
+            prob.textContent = (((data.probability || 0) * 100).toFixed(1)) + "%";
+
+            list.innerHTML = "";
+            const evidences = Array.isArray(data.evidences) ? data.evidences : [];
+            if (evidences.length === 0) {
+                list.innerHTML = '<li class="evidence-item"><span class="evidence-msg">No suspicious indicators found.</span></li>';
+            } else {
+                evidences.forEach((ev) => {
+                    const li = document.createElement("li");
+                    li.className = "evidence-item";
+                    const type = (ev.type || "info").toLowerCase();
+                    let color = "#64748b"; 
+                    if (["keyword", "rule"].includes(type)) color = "#f59e0b"; 
+                    if (["brand", "shortener", "fetch"].includes(type)) color = "#ef4444"; 
+                    if (["model", "contrib"].includes(type)) color = "#8b5cf6"; 
+                    if (["url"].includes(type)) color = "#3b82f6"; 
+                    li.style.borderLeftColor = color;
+                    li.innerHTML = (
+                        '<div style="display:flex; align-items:flex-start;"><span class="evidence-type" style="background:' + color + '15;color:' + color + '">' +
+                        (ev.type || "INFO") +
+                        '</span><span class="evidence-msg">' + (ev.message || "No message") + "</span></div>" +
+                        (ev.snippet ? '<span class="evidence-snip">' + ev.snippet + "</span>" : "")
+                    );
+                    list.appendChild(li);
+                });
+            }
+            box.classList.add("show");
+            box.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        async function saveCurrentResult() {
+            if (!lastResult) {
+                alert("No result to save yet.");
+                return;
+            }
+            const payload = {
+                mode: currentMode,
+                input_text: lastInputText || "",
+                probability: Number(lastResult.probability || 0),
+                risk_level: String(lastResult.risk_level || "Low"),
+                evidences: Array.isArray(lastResult.evidences) ? lastResult.evidences : [],
+            };
+            await postJson("/history/save", payload);
+        }
+
+        function escapeHtml(s) {
+            return String(s)
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll('"', "&quot;")
+                .replaceAll("'", "&#39;");
+        }
+
+        async function loadHistory() {
+            const res = await fetch("/history?limit=30");
+            if (!res.ok) throw new Error("Cannot load history.");
+            const data = await res.json();
+            const items = Array.isArray(data.items) ? data.items : [];
+            const panel = document.getElementById("historyPanel");
+            const list = document.getElementById("historyList");
+            if (items.length === 0) {
+                list.innerHTML = '<div class="history-item"><p class="history-input" style="background:transparent;text-align:center;">No history records yet.</p></div>';
+            } else {
+                list.innerHTML = items.map((it) => {
+                    const level = String(it.risk_level || "Low").toUpperCase();
+                    const prob = ((Number(it.probability || 0) * 100).toFixed(1)) + "%";
+                    return (
+                        '<div class="history-item">' +
+                        '<div class="history-meta"><span>#' + it.id + " • <span style='text-transform:uppercase;font-weight:600;'>" + escapeHtml(it.mode) + "</span></span>" + escapeHtml(it.created_at) + "</div>" +
+                        '<div style="margin-bottom: 8px;"><span class="risk-badge bg-' + (level === "HIGH" ? "high" : level === "MEDIUM" ? "medium" : "low") + '" style="font-size:0.7rem;padding:4px 10px;">' + level + '</span>' +
+                        '<span class="prob" style="margin-left:12px;font-size:0.85rem;">Probability: <strong>' + prob + "</strong></span></div>" +
+                        '<div class="history-input">' + escapeHtml(it.input_text || "") + "</div>" +
+                        "</div>"
+                    );
+                }).join("");
+            }
+            panel.classList.add("show");
+            panel.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        async function startRecord() {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            audioChunks = [];
+            recordedBlob = null;
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data.size > 0) audioChunks.push(e.data);
+            };
+            mediaRecorder.onstop = () => {
+                recordedBlob = new Blob(audioChunks, { type: "audio/webm" });
+                audioHint.textContent = "Recorded audio ready. You can now analyze it.";
+                stream.getTracks().forEach((t) => t.stop());
+            };
+            mediaRecorder.start();
+            recordBtn.disabled = true;
+            stopRecordBtn.disabled = false;
+            audioHint.textContent = "Recording in progress...";
+        }
+
+        function stopRecord() {
+            if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                mediaRecorder.stop();
+            }
+            recordBtn.disabled = false;
+            stopRecordBtn.disabled = true;
+        }
+
+        function setupA2HS() {
+            window.addEventListener("beforeinstallprompt", (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                installBtn.style.display = "inline-flex";
+                installBanner.classList.add("show");
+            });
+            installBtn.addEventListener("click", async () => {
+                if (!deferredPrompt) return;
+                deferredPrompt.prompt();
+                await deferredPrompt.userChoice;
+                deferredPrompt = null;
+                installBtn.style.display = "none";
+                installBanner.classList.remove("show");
+            });
+            window.addEventListener("appinstalled", () => {
+                installBtn.style.display = "none";
+                installBanner.classList.remove("show");
+            });
+        }
+
+        function setupShare() {
+            shareBtn.addEventListener("click", async () => {
+                const payload = {
+                    title: "Risk Detector",
+                    text: "Check suspicious URL/SMS/audio quickly.",
+                    url: window.location.href,
+                };
+                if (navigator.share) {
+                    try {
+                        await navigator.share(payload);
+                    } catch (_) {}
+                } else {
+                    try {
+                        await navigator.clipboard.writeText(window.location.href);
+                        alert("Link copied to clipboard.");
+                    } catch (_) {
+                        alert("Share not supported on this browser.");
+                    }
+                }
+            });
+        }
+
+        function registerSW() {
+            if ("serviceWorker" in navigator) {
+                navigator.serviceWorker.register("/demo/sw.js", { scope: "/demo/" }).catch(() => {});
+            }
+        }
+
+        tabs.forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.mode)));
+        detectBtn.addEventListener("click", detect);
+        saveNowBtn.addEventListener("click", async () => {
+            try {
+                await saveCurrentResult();
+                alert("Saved to history.");
+            } catch (e) {
+                alert("Save failed: " + e.message);
+            }
+        });
+        historyBtn.addEventListener("click", async () => {
+            try {
+                await loadHistory();
+            } catch (e) {
+                alert("Load history failed: " + e.message);
+            }
+        });
+        recordBtn.addEventListener("click", async () => {
+            try {
+                await startRecord();
+            } catch (e) {
+                audioHint.textContent = "Microphone permission denied. Please upload an audio file.";
+            }
+        });
+        stopRecordBtn.addEventListener("click", stopRecord);
+        window.addEventListener("online", setOfflineState);
+        window.addEventListener("offline", setOfflineState);
+
+        setOfflineState();
+        detectRecordingSupport();
+        setupA2HS();
+        setupShare();
+        registerSW();
+    </script>
+</body>
+</html>

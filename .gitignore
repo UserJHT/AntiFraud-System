@@ -1,0 +1,12 @@
+# 忽略数据文件夹
+data/
+# 忽略所有音频文件
+*.wav
+*.mp3
+# 忽略模型权重文件
+*.pth
+*.bin
+# 忽略 Python 缓存
+__pycache__/
+.ipynb_checkpoints/
+.idea/

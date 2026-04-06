@@ -1,0 +1,1 @@
+{"model_type": "xgb", "feature_names": ["length", "host_length", "path_length", "param_count", "segment_count", "subdomain_count", "is_ip", "contains_punycode", "suspicious_tld", "shortener_domain", "keyword_hits", "path_entropy", "url_entropy", "brand_impersonation_flag", "random_subdomain_flag", "hosting_suspicious_domain"]}

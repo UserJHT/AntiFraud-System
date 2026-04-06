@@ -1,0 +1,1 @@
+{"weights": {"shortener_domain": 1, "suspicious_tld": 1, "is_ip": 1, "contains_punycode": 1}, "bias": 0.0}
