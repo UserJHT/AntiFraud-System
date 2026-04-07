@@ -3,7 +3,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from .detect import detect_url_risk
-from ..sms.detect import detect_sms_risk, SMS_HIGH_THRESHOLD, SMS_MEDIUM_THRESHOLD
+from ..sms.detect import detect_sms_risk
 from ..audio.detect import detect_audio_risk
 from .history_store import init_history_db, save_history_record, list_history_records
 from pathlib import Path
@@ -82,21 +82,21 @@ async def detect_audio(file: UploadFile = File(...)):
 def detect_fuse(req: FuseDetectRequest):
     probs = []
     evidences = []
-    level = 'Low'
+    levels = []
     if req.url:
         u = detect_url_risk(req.url)
         probs.append(u['probability'])
         evidences.extend(u.get('evidences', []))
+        levels.append(u.get('risk_level', 'Low'))
     if req.text:
         s = detect_sms_risk(req.text)
         probs.append(s['probability'])
         evidences.extend(s.get('evidences', []))
+        levels.append(s.get('risk_level', 'Low'))
 
     prob = max(probs) if probs else 0.0
-    if prob >= SMS_HIGH_THRESHOLD:
-        level = 'High'
-    elif prob >= SMS_MEDIUM_THRESHOLD:
-        level = 'Medium'
+    _level_order = {'Low': 0, 'Medium': 1, 'High': 2}
+    level = max(levels, key=lambda l: _level_order.get(l, 0)) if levels else 'Low'
     return {'probability': prob, 'risk_level': level, 'evidences': evidences[:10]}
 
 
